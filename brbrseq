@@ -1,0 +1,71 @@
+#converting matrix
+library(Matrix)
+library(data.table)
+
+matrix_dir <- "results/starsolo/Solo.out/Gene/raw"
+output_file <- "results/umi_counts.txt"
+
+mat_sparse <- readMM(file.path(matrix_dir, "umiDedup-1MM_Directional.mtx"))
+
+features <- fread(
+  file.path(matrix_dir, "features.tsv"),
+  header = FALSE,
+  data.table = FALSE
+)
+
+barcodes <- fread(
+  file.path(matrix_dir, "barcodes.tsv"),
+  header = FALSE,
+  data.table = FALSE
+)
+
+stopifnot(nrow(mat_sparse) == nrow(features))
+stopifnot(ncol(mat_sparse) == nrow(barcodes))
+
+mat <- as.data.frame(as.matrix(mat_sparse))
+colnames(mat) <- barcodes[[1]]
+rownames(mat) <- features[[1]]
+
+fwrite(
+  mat,
+  file = output_file,
+  sep = "\t",
+  quote = FALSE,
+  row.names = TRUE,
+  col.names = TRUE
+)
+
+message("Wrote: ", output_file)
+
+
+
+#running star solo.sh
+/scratch/Omics_in_practice/Asimillides/software/STAR-2.7.9a/bin/Linux_x86_64/STAR \
+--runMode alignReads \
+--outSAMmapqUnique 60 \
+--runThreadN 8 \
+--outSAMunmapped Within \
+--soloStrand Forward \
+--quantMode GeneCounts \
+--outBAMsortingThreadN 8 \
+--genomeDir "$GENOME_DIR" \
+--soloType CB_UMI_Simple \
+--soloCBstart 1 \
+--soloCBlen 14 \
+--soloUMIstart 15 \
+--soloUMIlen 14 \
+--soloUMIdedup NoDedup 1MM_Directional \
+--soloCellFilter None \
+--soloCBwhitelist barcodes.txt \
+--soloBarcodeReadLength 0 \
+--soloFeatures Gene \
+--outSAMattributes NH HI nM AS CR UR CB UB GX GN sS sQ sM \
+--outFilterMultimapNmax 1 \
+--readFilesCommand zcat \
+--outSAMtype BAM SortedByCoordinate \
+--outFileNamePrefix results/starsolo/ \
+--readFilesIn fastq/Omics_BRBseq_MQ_UDI_1_R2.fastq.gz fastq/Omics_BRBseq_MQ_UDI_1_R1.fastq.gz 
+
+
+
+
